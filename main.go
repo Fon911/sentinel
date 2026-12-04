@@ -25,16 +25,24 @@ func main() {
 	rt.Post("/auth/2fa/login", handler.TwoFALogin)
 	rt.Post("/auth/refresh", handler.Refresh)
 	rt.Post("/auth/logout", handler.Logout)
+	rt.Post("/auth/login", handler.Login)
+	secret := os.Getenv("JWT_SECRET")
+
+	if len(secret) < 32 {
+		fmt.Println("JWT_SECRET не задан или короче 32 символов (сгенерируй: openssl rand -base64 48)")
+		os.Exit(1)
+	}
 
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://postgres:secret@localhost:5401/postgres"
+		fmt.Println("DATABASE_URL не задан")
+		os.Exit(1)
 	}
 	pool, err := storage.NewPool(context.Background(), dsn)
 
 	if err != nil {
 		fmt.Println(err)
-		return
+		os.Exit(1)
 	}
 	handler.Pool = pool
 	defer pool.Close()
@@ -46,14 +54,9 @@ func main() {
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
 		fmt.Println("редис недоступен:", err)
-		return
+		os.Exit(1)
 	}
 	handler.RDB = rdb
-	rt.Post("/auth/login", handler.Login)
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "dev-only-secret"
-	}
 
 	handler.Secret = secret
 	err = http.ListenAndServe(":8000", rt)

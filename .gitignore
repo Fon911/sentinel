@@ -1,1 +1,5 @@
-sentinel
+/sentinel
+.env
+.env.*
+!.env.example
+qr.png

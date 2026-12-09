@@ -19,12 +19,19 @@ var ErrWeakPassword = errors.New("пароль короче 8 - отказ")
 var ErrEmailTaken = storage.ErrEmailTaken
 var ErrTokenReused = errors.New("Токен переиспользуеться те украден")
 var ErrInvalidCode = errors.New("код неверный")
+var hashParams = &argon2id.Params{
+	Memory:      19 * 1024, // 19 МиБ = 19 * 1024 КиБ
+	Iterations:  2,
+	Parallelism: 1,
+	SaltLength:  16,
+	KeyLength:   32,
+}
 
 func Register(ctx context.Context, pool *pgxpool.Pool, email string, password string) (int64, error) {
 	if len(password) < 8 {
 		return 0, ErrWeakPassword
 	}
-	hash, err := argon2id.CreateHash(password, argon2id.DefaultParams)
+	hash, err := argon2id.CreateHash(password, hashParams)
 	if err != nil {
 		return 0, err
 	}

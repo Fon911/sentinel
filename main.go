@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/Fon911/sentinel/internal/handler"
 	"github.com/Fon911/sentinel/internal/storage"
@@ -14,6 +15,7 @@ import (
 
 func main() {
 	rt := chi.NewRouter()
+	rt.Use(handler.Guard)
 	rt.Post("/auth/register", handler.Register)
 	rt.Get("/health", handler.Health)
 	rt.Group(func(r chi.Router) {
@@ -26,6 +28,7 @@ func main() {
 	rt.Post("/auth/refresh", handler.Refresh)
 	rt.Post("/auth/logout", handler.Logout)
 	rt.Post("/auth/login", handler.Login)
+
 	secret := os.Getenv("JWT_SECRET")
 
 	if len(secret) < 32 {
@@ -59,8 +62,17 @@ func main() {
 	handler.RDB = rdb
 
 	handler.Secret = secret
-	err = http.ListenAndServe(":8000", rt)
-	if err != nil {
-		fmt.Println(err)
+	srv := &http.Server{
+		Addr:              ":8000",
+		Handler:           rt,
+		ReadHeaderTimeout: 5 * time.Second,  // заголовки — максимум 5 с
+		ReadTimeout:       10 * time.Second, // весь запрос — 10 с
+		WriteTimeout:      10 * time.Second, // ответ — 10 с
+		IdleTimeout:       60 * time.Second, // простой между запросами — 60 с
 	}
+	if err := srv.ListenAndServe(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+
 }

@@ -17,6 +17,7 @@ func CreateAccessToken(userID int64, secret string, ttl time.Duration) (string, 
 		Subject:   id, // ← сюда userID строкой
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		Audience:  jwt.ClaimStrings{"access"},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	raw, err := token.SignedString([]byte(secret))
@@ -31,6 +32,7 @@ func CreateRefreshToken(userID int64, secret string, ttl time.Duration) (raw str
 		Subject:   id, // ← сюда userID строкой
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		Audience:  jwt.ClaimStrings{"refresh"},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	raw, err = token.SignedString([]byte(secret))
@@ -39,7 +41,7 @@ func CreateRefreshToken(userID int64, secret string, ttl time.Duration) (raw str
 
 func ParseAccessToken(raw string, secret string) (int64, error) {
 	parsed := &jwt.RegisteredClaims{}
-	_, err := jwt.ParseWithClaims(raw, parsed, func(t *jwt.Token) (any, error) { return []byte(secret), nil }, jwt.WithValidMethods([]string{"HS256"}))
+	_, err := jwt.ParseWithClaims(raw, parsed, func(t *jwt.Token) (any, error) { return []byte(secret), nil }, jwt.WithValidMethods([]string{"HS256"}), jwt.WithAudience("access"), jwt.WithExpirationRequired())
 	if err != nil {
 		return 0, ErrInvalidToken
 	}
@@ -52,7 +54,7 @@ func ParseAccessToken(raw string, secret string) (int64, error) {
 
 func ParseRefreshToken(raw string, secret string) (int64, string, error) {
 	parsed := &jwt.RegisteredClaims{}
-	_, err := jwt.ParseWithClaims(raw, parsed, func(t *jwt.Token) (any, error) { return []byte(secret), nil }, jwt.WithValidMethods([]string{"HS256"}))
+	_, err := jwt.ParseWithClaims(raw, parsed, func(t *jwt.Token) (any, error) { return []byte(secret), nil }, jwt.WithValidMethods([]string{"HS256"}), jwt.WithAudience("refresh"), jwt.WithExpirationRequired())
 	if err != nil {
 		return 0, "", ErrInvalidToken
 	}

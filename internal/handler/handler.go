@@ -64,6 +64,12 @@ func Me(w http.ResponseWriter, r *http.Request) {
 func Setup2FA(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value(userIDKey).(int64)
 	key, err := service.Setup2FA(r.Context(), Pool, userID)
+	if errors.Is(err, service.Err2FAAlreadyEnabled) {
+		w.WriteHeader(http.StatusConflict)
+		fmt.Fprintln(w, "2FA уже включена")
+		return
+	}
+
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintln(w, "ошибка сервера")

@@ -21,6 +21,7 @@ var ErrEmailTaken = storage.ErrEmailTaken
 var ErrTokenReused = errors.New("Токен переиспользуеться те украден")
 var ErrInvalidCode = errors.New("код неверный")
 var ErrBadEmail = errors.New("емейл слишком длинный")
+var Err2FAAlreadyEnabled = errors.New("2FA уже включена")
 var hashParams = &argon2id.Params{
 	Memory:      19 * 1024, // 19 МиБ = 19 * 1024 КиБ
 	Iterations:  2,
@@ -193,6 +194,13 @@ func Logout(ctx context.Context, rdb *redis.Client, raw, secret string) error {
 }
 
 func Setup2FA(ctx context.Context, pool *pgxpool.Pool, userID int64) (*otp.Key, error) {
+	_, enabled, err := storage.GetTOTP(ctx, pool, userID) // 1. сначала читаем состояние
+	if err != nil {
+		return nil, err
+	}
+	if enabled {
+		return nil, Err2FAAlreadyEnabled // 2. уже сделано — отказ, ничего не трогаем
+	}
 	email, err := storage.GetEmailByID(ctx, pool, userID)
 	if err != nil {
 		return nil, err
@@ -204,6 +212,7 @@ func Setup2FA(ctx context.Context, pool *pgxpool.Pool, userID int64) (*otp.Key, 
 	if err != nil {
 		return nil, err
 	}
+
 	err = storage.SaveTOTPSecret(ctx, pool, userID, key.Secret())
 	if err != nil {
 		return nil, err

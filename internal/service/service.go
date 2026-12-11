@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Fon911/sentinel/internal/storage"
@@ -19,6 +20,7 @@ var ErrWeakPassword = errors.New("пароль короче 8 - отказ")
 var ErrEmailTaken = storage.ErrEmailTaken
 var ErrTokenReused = errors.New("Токен переиспользуеться те украден")
 var ErrInvalidCode = errors.New("код неверный")
+var ErrBadEmail = errors.New("емейл слишком длинный")
 var hashParams = &argon2id.Params{
 	Memory:      19 * 1024, // 19 МиБ = 19 * 1024 КиБ
 	Iterations:  2,
@@ -27,7 +29,19 @@ var hashParams = &argon2id.Params{
 	KeyLength:   32,
 }
 
+func normalizeEmail(email string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" || len(email) > 254 {
+		return "", ErrBadEmail
+	}
+	return email, nil
+}
+
 func Register(ctx context.Context, pool *pgxpool.Pool, email string, password string) (int64, error) {
+	email, err := normalizeEmail(email)
+	if err != nil {
+		return 0, err
+	}
 	if len(password) < 8 {
 		return 0, ErrWeakPassword
 	}
@@ -66,6 +80,10 @@ func addFailedAttempt(ctx context.Context, rdb *redis.Client, key string) error 
 }
 
 func Login(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, email, password, secret string) (string, string, string, error) {
+	email, err := normalizeEmail(email)
+	if err != nil {
+		return "", "", "", ErrInvalidCredentials
+	}
 	key := "login_attempts:" + email
 	n, err := rdb.Get(ctx, key).Int()
 	if errors.Is(err, redis.Nil) {

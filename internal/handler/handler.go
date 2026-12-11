@@ -148,7 +148,6 @@ func Health(w http.ResponseWriter, r *http.Request) {
 }
 
 func Register(w http.ResponseWriter, r *http.Request) {
-
 	var req RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 
@@ -164,6 +163,11 @@ func Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id, err := service.Register(r.Context(), Pool, req.Email, req.Password)
+	if errors.Is(err, service.ErrBadEmail) {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintln(w, "емейл пустой или длиннее 254")
+		return
+	}
 	if errors.Is(err, service.ErrWeakPassword) {
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprintln(w, "пароль короче 8")

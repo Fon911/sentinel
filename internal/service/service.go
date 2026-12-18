@@ -22,6 +22,7 @@ var ErrTokenReused = errors.New("Токен переиспользуеться �
 var ErrInvalidCode = errors.New("код неверный")
 var ErrBadEmail = errors.New("емейл слишком длинный")
 var Err2FAAlreadyEnabled = errors.New("2FA уже включена")
+var Err2FANotSetup = errors.New("2FA не настроена: сначала вызови /auth/2fa/setup")
 var hashParams = &argon2id.Params{
 	Memory:      19 * 1024, // 19 МиБ = 19 * 1024 КиБ
 	Iterations:  2,
@@ -249,6 +250,9 @@ func Verify2FA(ctx context.Context, pool *pgxpool.Pool, userID int64, code strin
 	secret, _, err := storage.GetTOTP(ctx, pool, userID)
 	if err != nil {
 		return err
+	}
+	if secret == "" {
+		return Err2FANotSetup
 	}
 	if !totp.Validate(code, secret) {
 		return ErrInvalidCode

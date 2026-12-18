@@ -101,9 +101,14 @@ func Verify2FA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = service.Verify2FA(r.Context(), Pool, userID, req.Code)
+	if errors.Is(err, service.Err2FANotSetup) {
+		w.WriteHeader(http.StatusConflict)
+		fmt.Fprintln(w, "2FA не настроена: сначала вызови /auth/2fa/setup")
+		return
+	}
 	if errors.Is(err, service.ErrInvalidCode) {
 		w.WriteHeader(http.StatusUnauthorized)
-		fmt.Fprintln(w, "код неверны")
+		fmt.Fprintln(w, "код неверный")
 		return
 	}
 	if err != nil {

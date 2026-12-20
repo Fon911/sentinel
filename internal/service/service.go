@@ -272,6 +272,21 @@ func Complete2FA(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, pen
 	if err != nil {
 		return "", "", err
 	}
+	key := "2fa_fail:" + strconv.FormatInt(userID, 10)
+	n, err := rdb.Incr(ctx, key).Result() // сначала записали попытку
+	if err != nil {
+		return "", "", err
+	}
+	if n == 1 { // первая попытка, ставим таймер
+		if err := rdb.Expire(ctx, key, 15*time.Minute).Err(); err != nil {
+			return "", "", err
+
+		}
+	}
+	if n > 5 {
+		return "", "", ErrTooManyAttempts
+	}
+
 	totpSecret, _, err := storage.GetTOTP(ctx, pool, userID)
 	if err != nil {
 		return "", "", err
@@ -280,6 +295,10 @@ func Complete2FA(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, pen
 		return "", "", ErrInvalidCode
 	}
 	err = rdb.Del(ctx, "2fa_pending:"+pendingToken).Err()
+	if err != nil {
+		return "", "", err
+	}
+	err = rdb.Del(ctx, key).Err()
 	if err != nil {
 		return "", "", err
 	}

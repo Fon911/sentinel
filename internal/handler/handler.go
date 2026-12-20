@@ -142,6 +142,11 @@ func TwoFALogin(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "код неверный")
 		return
 	}
+	if errors.Is(err, service.ErrTooManyAttempts) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		fmt.Fprintln(w, "слишком много попыток, подожди 15 минут")
+		return
+	}
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
